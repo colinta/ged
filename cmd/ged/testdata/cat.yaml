@@ -1,0 +1,36 @@
+- name: cat passes through unchanged
+  args: [cat]
+  input: |
+    a
+    b
+    c
+  output: |
+    a
+    b
+    c
+
+- name: cat resets line numbers for subsequent rules
+  args: ["p:1-2", cat, "p:1"]
+  input: |
+    a
+    b
+    c
+    d
+  output: |
+    a
+
+- name: cat between line rules
+  args: ["s/a/A/", cat, "s/b/B/"]
+  input: |
+    ab
+  output: |
+    AB
+
+- name: cat with sort before
+  args: [sort, cat, "p:1"]
+  input: |
+    c
+    a
+    b
+  output: |
+    a

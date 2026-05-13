@@ -1,0 +1,113 @@
+- name: sort alphabetical (baseline)
+  args: [sort]
+  input: |
+    cherry
+    apple
+    banana
+  output: |
+    apple
+    banana
+    cherry
+
+- name: sort by pattern (first char)
+  args: ["sort/^./"]
+  input: |
+    b-cherry
+    a-apple
+    c-banana
+  output: |
+    a-apple
+    b-cherry
+    c-banana
+
+- name: sort by pattern (number in text)
+  args: ["sort/\\d+/"]
+  input: |
+    item 3
+    item 1
+    item 2
+  output: |
+    item 1
+    item 2
+    item 3
+
+- name: sort by pattern case insensitive
+  args: ["sort/^./i"]
+  input: |
+    Banana
+    apple
+    Cherry
+  output: |
+    apple
+    Banana
+    Cherry
+
+- name: sortn basic numbers
+  args: [sortn]
+  input: |
+    10
+    2
+    1
+    20
+  output: |
+    1
+    2
+    10
+    20
+
+- name: sortn numbers in text
+  args: [sortn]
+  input: |
+    item 10
+    item 2
+    item 1
+  output: |
+    item 1
+    item 2
+    item 10
+
+- name: sortn with prefix
+  args: [sortn]
+  input: |
+    3 cherry
+    1 apple
+    2 banana
+  output: |
+    1 apple
+    2 banana
+    3 cherry
+
+- name: sortn negative numbers
+  args: [sortn]
+  input: |
+    10
+    -5
+    3
+    -1
+  output: |
+    -5
+    -1
+    3
+    10
+
+- name: sortn with pattern (full match)
+  args: ["sortn/\\d+/"]
+  input: |
+    item 10
+    item 2
+    item 1
+  output: |
+    item 1
+    item 2
+    item 10
+
+- name: sortn with pattern (capture group)
+  args: ["sortn/id=(\\d+)/1"]
+  input: |
+    id=10 foo
+    id=2 bar
+    id=1 baz
+  output: |
+    id=1 baz
+    id=2 bar
+    id=10 foo

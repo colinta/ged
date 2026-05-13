@@ -1,0 +1,43 @@
+- name: border same text
+  args: ["border/---/"]
+  input: |
+    a
+    b
+  output: |
+    ---
+    a
+    b
+    ---
+
+- name: border different begin and end
+  args: ["border/HEAD/FOOT/"]
+  input: |
+    a
+    b
+  output: |
+    HEAD
+    a
+    b
+    FOOT
+
+- name: border different begin and end with equals delimiter
+  args: ["border=HEAD=FOOT="]
+  input: |
+    a
+    b
+  output: |
+    HEAD
+    a
+    b
+    FOOT
+
+- name: border with newlines in text
+  args: ["border/h1\\nh2/f1\\nf2/"]
+  input: |
+    a
+  output: |
+    h1
+    h2
+    a
+    f1
+    f2

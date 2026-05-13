@@ -1,0 +1,106 @@
+- name: sublines single match
+  args: ["sl/bbb/XXX"]
+  input: |
+    aaa
+    bbb
+    ccc
+  output: |
+    aaa
+    XXX
+    ccc
+
+- name: "sublines two matches, two replacements"
+  args: ["sl/bbb/XXX\nYYY"]
+  input: |
+    aaa
+    bbb
+    ccc
+    bbb
+    ddd
+  output: |
+    aaa
+    XXX
+    ccc
+    YYY
+    ddd
+
+- name: sublines more replacements than matches
+  args: ["sl/bbb/XXX\nYYY\nZZZ"]
+  input: |
+    aaa
+    bbb
+    ccc
+  output: |
+    aaa
+    XXX
+    YYY
+    ZZZ
+    ccc
+
+- name: sublines more matches than replacements
+  args: ["sl/bbb/XXX"]
+  input: |
+    aaa
+    bbb
+    ccc
+    bbb
+    ddd
+    bbb
+    eee
+  output: |
+    aaa
+    XXX
+    ccc
+    ddd
+    eee
+
+- name: sublines no match
+  args: ["sl/zzz/XXX"]
+  input: |
+    aaa
+    bbb
+    ccc
+  output: |
+    aaa
+    bbb
+    ccc
+
+- name: sublines with full name
+  args: ["sublines/bbb/XXX"]
+  input: |
+    aaa
+    bbb
+    ccc
+  output: |
+    aaa
+    XXX
+    ccc
+
+- name: sublines remaining on last match
+  args: ["sl/bbb/XXX\nYYY\nZZZ"]
+  input: |
+    aaa
+    bbb
+    ccc
+    bbb
+    ddd
+  output: |
+    aaa
+    XXX
+    ccc
+    YYY
+    ZZZ
+    ddd
+
+- name: sublines with literal delimiter
+  args: ["sl`b.b`XXX"]
+  input: |
+    aaa
+    b.b
+    bXb
+    ccc
+  output: |
+    aaa
+    XXX
+    bXb
+    ccc

@@ -1,0 +1,63 @@
+- name: bare 1 extracts first column
+  args: ["1"]
+  input: |
+    hello world foo
+    one two three
+  output: |
+    hello
+    one
+
+- name: bare 2 extracts second column
+  args: ["2"]
+  input: |
+    hello world foo
+    one two three
+  output: |
+    world
+    two
+
+- name: bare 3 extracts third column
+  args: ["3"]
+  input: |
+    hello world foo
+    one two three
+  output: |
+    foo
+    three
+
+- name: bare column out of bounds returns empty
+  args: ["5"]
+  input: |
+    hello world
+  output: "\n"
+
+- name: bare column with multiple spaces
+  args: ["2"]
+  input: |
+    hello    world
+    one      two
+  output: |
+    world
+    two
+
+- name: bare column with tabs
+  args: ["2"]
+  input: "hello\tworld\n"
+  output: |
+    world
+
+- name: bare column chained with other rules
+  args: ["1", "upper"]
+  input: |
+    hello world
+    foo bar
+  output: |
+    HELLO
+    FOO
+
+- name: group 1 with pattern still works
+  args: ["1/(\\w+) (\\w+)/"]
+  input: |
+    hello world
+  output: |
+    hello
