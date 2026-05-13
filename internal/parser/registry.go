@@ -239,6 +239,21 @@ func CharRange(lo, hi byte) Matcher {
 	}
 }
 
+// CharRangeOrBare is like CharRange but also matches a bare single character
+// (e.g. "1", "2") with no delimiter. When bare, Command.Delimiter is 0.
+func CharRangeOrBare(lo, hi byte) Matcher {
+	withArgs := CharRange(lo, hi)
+	return func(input string) (Command, bool) {
+		if cmd, ok := withArgs(input); ok {
+			return cmd, true
+		}
+		if len(input) == 1 && input[0] >= lo && input[0] <= hi {
+			return Command{Name: string(input[0])}, true
+		}
+		return Command{}, false
+	}
+}
+
 // ---------------------------------------------------------------------------
 // Handler helpers
 // ---------------------------------------------------------------------------

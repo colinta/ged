@@ -67,6 +67,7 @@ Rules:
   r/pattern/[flags]              Remove matching text from lines
   tp/pattern/[flags]             Take+Print: keep matching lines, extract match
   rp/pattern/[flags]             Remove+Print: keep matching lines, remove match
+  N                              Extract Nth whitespace column (1-9)
   N/pattern/[flags]              Extract capture group N (1-9)
 
 Text rules:
@@ -83,6 +84,9 @@ Text rules:
 
 Document rules:
   sort                           Sort lines alphabetically
+  sort/pattern/[flags]           Sort by matched portion
+  sortn                          Sort lines numerically
+  sortn/pattern/[group]/[flags]  Sort numerically by matched portion
   reverse                        Reverse line order
   join[/separator/]              Join lines into one (default: space)
   lines                          Prepend line numbers
@@ -91,7 +95,10 @@ Document rules:
   uniq/pattern/[group]/[flags]   Remove duplicates by matched key (global)
   begin/text/                    Prepend text to document
   end/text/                      Append text to document
-  border/text/                   Add text to both ends
+  border/text/                   Add same text to both ends
+  border/begin/end/              Add different text to each end
+  sublines/pattern/text/         Replace matched lines with text lines
+  cat                            Pass through (resets line numbers)
   exec[/command/]                Pipe document through command (default: sh)
   xargs/command/                 Run command per line
 

@@ -130,7 +130,12 @@ func (r *UniqRule) Explain() string {
 }
 func (r *BeginRule) Explain() string  { return fmt.Sprintf("prepend %q to document", r.text) }
 func (r *EndRule) Explain() string    { return fmt.Sprintf("append %q to document", r.text) }
-func (r *BorderRule) Explain() string { return fmt.Sprintf("add %q border to document", r.text) }
+func (r *BorderRule) Explain() string {
+	if r.beginText == r.endText {
+		return fmt.Sprintf("add %q border to document", r.beginText)
+	}
+	return fmt.Sprintf("add %q/%q border to document", r.beginText, r.endText)
+}
 func (r *ExecRule) Explain() string {
 	return fmt.Sprintf("pipe document through %q", r.command)
 }

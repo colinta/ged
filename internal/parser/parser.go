@@ -22,10 +22,12 @@ func init() {
 	r := commands
 
 	// -- Exact word commands (no delimiter) --------------------------------
-	r.Add(CommandOnly("sort"), Returns(rule.NewSortRule))
+	r.Add(CommandWithOptionalArgs("sort"), handleSort)
+	r.Add(CommandWithOptionalArgs("sortn"), handleSortNumeric)
 	r.Add(CommandOnly("reverse", "rev"), Returns(rule.NewReverseRule))
 	r.Add(CommandOnly("lines", "line"), Returns(rule.NewLinesRule))
 	r.Add(CommandOnly("count"), Returns(rule.NewCountRule))
+	r.Add(CommandOnly("cat"), Returns(rule.NewCatRule))
 	r.Add(CommandOnly("trim"), Returns(rule.NewTrimRule))
 	r.Add(CommandOnly("triml"), Returns(rule.NewTrimLeftRule))
 	r.Add(CommandOnly("trimr"), Returns(rule.NewTrimRightRule))
@@ -40,6 +42,7 @@ func init() {
 	r.Add(CommandWithArgs("begin"), handleDocText)
 	r.Add(CommandWithArgs("end"), handleDocText)
 	r.Add(CommandWithArgs("border"), handleDocText)
+	r.Add(CommandWithArgs("sublines", "sl"), handleSublines)
 
 	// Join with separator
 	r.Add(CommandWithOptionalArgs("join"), handleJoin)
@@ -86,7 +89,7 @@ func init() {
 	r.Add(CommandWithArgs("r"), handleRemove)
 
 	// Digit group extraction: 1/pat/ through 9/pat/
-	r.Add(CharRange('1', '9'), handleGroup)
+	r.Add(CharRangeOrBare('1', '9'), handleGroup)
 }
 
 // ParseRule parses a rule string and returns the appropriate Rule.
@@ -140,6 +143,61 @@ func handleJoin(cmd Command) (any, error) {
 	return rule.NewJoinRule(cmd.Parts[0]), nil
 }
 
+func handleSort(cmd Command) (any, error) {
+	if cmd.Delimiter == 0 {
+		return rule.NewSortRule(), nil
+	}
+	if err := cmd.RequirePattern(); err != nil {
+		return nil, fmt.Errorf("sort requires a pattern")
+	}
+
+	pattern := cmd.Pattern()
+	opts := emptyFlags()
+	for i := 1; i < len(cmd.Parts); i++ {
+		part := cmd.Parts[i]
+		if part == "" {
+			continue
+		}
+		if strings.Contains(part, "i") {
+			opts = append(opts, rule.WithIgnoreCase())
+		}
+	}
+	return rule.NewSortPatternRule(pattern, opts...)
+}
+
+func handleSortNumeric(cmd Command) (any, error) {
+	if cmd.Delimiter == 0 {
+		return rule.NewSortNumericRule(), nil
+	}
+	if err := cmd.RequirePattern(); err != nil {
+		return nil, fmt.Errorf("sortn requires a pattern")
+	}
+
+	pattern := cmd.Pattern()
+	opts := emptyFlags()
+	groupNum := 0
+	for i := 1; i < len(cmd.Parts); i++ {
+		part := cmd.Parts[i]
+		if part == "" {
+			continue
+		}
+		if len(part) == 1 && part[0] >= '1' && part[0] <= '9' {
+			groupNum = int(part[0] - '0')
+		} else if strings.Contains(part, "i") {
+			opts = append(opts, rule.WithIgnoreCase())
+		}
+	}
+	return rule.NewSortNumericPatternRule(pattern, groupNum, opts...)
+}
+
+func handleSublines(cmd Command) (any, error) {
+	if len(cmd.Parts) < 2 {
+		return nil, fmt.Errorf("sublines requires a pattern and replacement")
+	}
+	opts := cmd.Flags(2)
+	return rule.NewSublinesRule(cmd.Pattern(), cmd.Parts[1], opts...)
+}
+
 func handleDocText(cmd Command) (any, error) {
 	if len(cmd.Parts) < 1 || cmd.Parts[0] == "" {
 		return nil, fmt.Errorf("%s requires text", cmd.Name)
@@ -151,6 +209,9 @@ func handleDocText(cmd Command) (any, error) {
 	case "end":
 		return rule.NewEndRule(cmd.Parts[0]), nil
 	case "border":
+		if len(cmd.Parts) >= 2 && cmd.Parts[1] != "" {
+			return rule.NewBorderRuleBeginEnd(cmd.Parts[0], cmd.Parts[1]), nil
+		}
 		return rule.NewBorderRule(cmd.Parts[0]), nil
 	default:
 		return nil, fmt.Errorf("unknown document text command: %s", cmd.Name)
@@ -354,12 +415,16 @@ func handleRemovePrint(cmd Command) (any, error) {
 }
 
 func handleGroup(cmd Command) (any, error) {
+	colNum := int(cmd.Name[0] - '0')
+	if cmd.Delimiter == 0 {
+		// Bare digit: split by whitespace and extract Nth column (1-based)
+		return rule.NewColumnExtractRule(colNum), nil
+	}
 	if err := cmd.RequirePattern(); err != nil {
 		return nil, err
 	}
-	groupNum := int(cmd.Name[0] - '0')
 	opts := cmd.Flags(1)
-	return rule.NewGroupRule(cmd.Parts[0], groupNum, opts...)
+	return rule.NewGroupRule(cmd.Parts[0], colNum, opts...)
 }
 
 func handleUniq(cmd Command) (any, error) {
