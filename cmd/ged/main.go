@@ -101,6 +101,9 @@ Document rules:
   cat                            Pass through (resets line numbers)
   exec[/command/]                Pipe document through command (default: sh)
   xargs/command/                 Run command per line
+  pp/json[/indent]               Pretty-print JSON (default: 2 spaces)
+  json[/indent]                  Alias for pp/json; indent: N spaces or tabs
+                                 0: compact; tab aliases: t, ta, tab, tabs
 
 Conditionals:
   if/pattern/ { rules }          Apply rules to matching lines

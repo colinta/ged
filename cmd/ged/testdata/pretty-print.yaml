@@ -1,0 +1,119 @@
+- name: json defaults to two spaces
+  args: [json]
+  input: '{"b": [1, 2], "a": true}'
+  output: |
+    {
+      "b": [
+        1,
+        2
+      ],
+      "a": true
+    }
+
+- name: canonical command with four spaces
+  args: [pp/json/4]
+  input: '{"a": {"b": 1}}'
+  output: |
+    {
+        "a": {
+            "b": 1
+        }
+    }
+
+- name: json alias with four spaces
+  args: [json/4]
+  input: '{"a":1}'
+  output: |
+    {
+        "a": 1
+    }
+
+- name: compact JSON
+  args: [pp/json/0]
+  input: |
+    {
+      "b": [1, 2],
+      "a": true
+    }
+  output: |
+    {"b":[1,2],"a":true}
+
+- name: compact JSON alias
+  args: [json/0]
+  input: '{"a": 1, "b": "keep spaces inside strings"}'
+  output: |
+    {"a":1,"b":"keep spaces inside strings"}
+
+- name: explain compact JSON
+  args: [--explain, pp/json/0]
+  output: |
+    1. compact JSON
+
+- name: tab indentation
+  args: [json/tabs]
+  input: '{"a":[1]}'
+  output: "{\n\t\"a\": [\n\t\t1\n\t]\n}\n"
+
+- name: canonical tab indentation
+  args: [pp/json/t]
+  input: '{"a":1}'
+  output: "{\n\t\"a\": 1\n}\n"
+
+- name: multiline input and rule composition
+  args: ['s/old/new/', pp/json, lines]
+  input: |
+    {
+    "old": [1]
+    }
+  output: |
+    1: {
+    2:   "new": [
+    3:     1
+    4:   ]
+    5: }
+
+- name: reformat existing JSON
+  args: [json]
+  input: |
+    {
+        "a": 1
+    }
+  output: |
+    {
+      "a": 1
+    }
+
+- name: explain json default
+  args: [--explain, json]
+  output: |
+    1. pretty-print JSON with 2-space indentation
+
+- name: explain canonical tabs
+  args: [--explain, pp/json/tabs]
+  output: |
+    1. pretty-print JSON with tab indentation
+
+- name: invalid JSON
+  args: [json]
+  input: '{"a":}'
+  error: true
+
+- name: empty input
+  args: [json]
+  input: ''
+  error: true
+
+- name: multiple JSON documents rejected
+  args: [json]
+  input: "{}\n{}"
+  error: true
+
+- name: invalid indentation
+  args: [json/four]
+  input: '{}'
+  error: true
+
+- name: unsupported format
+  args: [pp/yaml]
+  input: 'a: 1'
+  error: true

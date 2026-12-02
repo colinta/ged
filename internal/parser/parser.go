@@ -44,6 +44,10 @@ func init() {
 	r.Add(CommandWithArgs("border"), handleDocText)
 	r.Add(CommandWithArgs("sublines", "sl"), handleSublines)
 
+	// Pretty-print structured documents; json is shorthand for pp/json.
+	r.Add(CommandWithOptionalArgs("pp"), handlePrettyPrint)
+	r.Add(CommandWithOptionalArgs("json"), handleJSON)
+
 	// Join with separator
 	r.Add(CommandWithOptionalArgs("join"), handleJoin)
 
@@ -102,6 +106,48 @@ func ParseRule(input string) (any, error) {
 // ---------------------------------------------------------------------------
 // Handlers
 // ---------------------------------------------------------------------------
+
+func handleJSON(cmd Command) (any, error) {
+	cmd.Parts = append([]string{"json"}, cmd.Parts...)
+	return handlePrettyPrint(cmd)
+}
+
+func handlePrettyPrint(cmd Command) (any, error) {
+	parts := cmd.Parts
+	// Like other commands, allow an optional closing delimiter.
+	if len(parts) > 0 && parts[len(parts)-1] == "" {
+		parts = parts[:len(parts)-1]
+	}
+	if len(parts) == 0 || parts[0] == "" {
+		return nil, fmt.Errorf("pp requires a format (json)")
+	}
+	if parts[0] != "json" {
+		return nil, fmt.Errorf("pp: unsupported format %q (supported: json)", parts[0])
+	}
+	if len(parts) > 2 {
+		return nil, fmt.Errorf("pp/json accepts only one indentation argument")
+	}
+
+	indent := "  "
+	if len(parts) == 2 && parts[1] != "" {
+		switch parts[1] {
+		case "t", "ta", "tab", "tabs":
+			indent = "\t"
+		default:
+			for _, ch := range parts[1] {
+				if ch < '0' || ch > '9' {
+					return nil, fmt.Errorf("pp/json: indentation must be a non-negative integer or tabs")
+				}
+			}
+			spaces, err := strconv.Atoi(parts[1])
+			if err != nil {
+				return nil, fmt.Errorf("pp/json: invalid indentation %q", parts[1])
+			}
+			indent = strings.Repeat(" ", spaces)
+		}
+	}
+	return rule.NewJSONRule(indent), nil
+}
 
 func handleTap(cmd Command) (any, error) {
 	if cmd.Delimiter == 0 {
