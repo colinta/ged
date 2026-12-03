@@ -1,0 +1,190 @@
+name: Release signed extensions
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Extension release version (e.g. v0.1.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# Public, not secret. Keep this in sync with internal/extension/keys/release-2026.pem.
+env:
+  GED_RELEASE_PUBLIC_KEY: |
+    -----BEGIN PUBLIC KEY-----
+    MCowBQYDK2VwAyEAJjqgWB9z9jckB2TJGu8ExVKI3V7pxmelkpzGO0vvRkc=
+    -----END PUBLIC KEY-----
+
+concurrency:
+  group: extension-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Validate version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          python3 - <<'PY'
+          import os, re
+          assert re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", os.environ["VERSION"]), "Invalid version"
+          PY
+      - name: Test core and extensions
+        env:
+          GOFLAGS: -mod=readonly
+        run: |
+          go test ./...
+          go vet ./...
+          for extension in yaml toml; do
+            (cd "extensions/ged-$extension" && go test ./... && go vet ./...)
+          done
+      - name: Build release binaries (no signing credentials)
+        env:
+          CGO_ENABLED: '0'
+          GOFLAGS: -mod=readonly
+        run: |
+          mkdir release
+          for extension in yaml toml; do
+            for platform in darwin linux; do
+              for arch in amd64 arm64; do
+                (cd "extensions/ged-$extension" && GOOS="$platform" GOARCH="$arch" \
+                  go build -trimpath -ldflags="-s -w" \
+                  -o "../../release/ged-$extension-$platform-$arch" .)
+              done
+            done
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: unsigned-extensions
+          path: release/
+          if-no-files-found: error
+
+  smoke:
+    needs: build
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, macos-14]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: unsigned-extensions
+          path: release
+      - name: Exercise actual release executables (no credentials)
+        shell: bash
+        run: |
+          case "$(uname -s)" in Darwin) platform=darwin;; Linux) platform=linux;; *) exit 1;; esac
+          case "$(uname -m)" in arm64|aarch64) arch=arm64;; x86_64) arch=amd64;; *) exit 1;; esac
+          chmod 500 "release/ged-yaml-$platform-$arch" "release/ged-toml-$platform-$arch"
+          printf 'root:\n    n: 1\n' | "release/ged-yaml-$platform-$arch" safe > actual
+          printf 'root:\n  n: 1\n' > expected
+          diff -u expected actual
+          printf 'a=1\n' | "release/ged-toml-$platform-$arch" > actual
+          printf 'a = 1\n' > expected
+          diff -u expected actual
+
+  sign:
+    needs: [build, smoke]
+    runs-on: ubuntu-24.04
+    environment: extension-signing
+    steps:
+      # Deliberately no checkout, Go toolchain, or execution of build artifacts.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: unsigned-extensions
+          path: release
+      - name: Construct manifest from exact release bytes
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, re
+          version = os.environ["VERSION"]
+          assert re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", version)
+          root = pathlib.Path("release")
+          artifacts = []
+          for name in ("yaml", "toml"):
+              for platform in ("darwin", "linux"):
+                  for arch in ("amd64", "arm64"):
+                      filename = f"ged-{name}-{platform}-{arch}"
+                      path = root / filename
+                      assert path.is_file() and not path.is_symlink()
+                      data = path.read_bytes()
+                      assert 0 < len(data) <= 64 * 1024 * 1024
+                      artifacts.append(dict(name=name, os=platform, arch=arch,
+                          file=filename, sha256=hashlib.sha256(data).hexdigest(), size=len(data)))
+          assert {p.name for p in root.iterdir()} == {a["file"] for a in artifacts}
+          manifest = dict(key_id="release-2026", protocol=1, version=version, artifacts=artifacts)
+          (root / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+          PY
+      - name: Sign manifest
+        env:
+          SIGNING_KEY: ${{ secrets.GED_EXTENSION_SIGNING_KEY }}
+        run: |
+          set -eu
+          umask 077
+          key=$(mktemp "$RUNNER_TEMP/ged-signing-XXXXXX")
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$SIGNING_KEY" > "$key"
+          unset SIGNING_KEY
+          openssl pkeyutl -sign -rawin -inkey "$key" \
+            -in release/manifest.json -out release/manifest.sig
+          test "$(wc -c < release/manifest.sig)" -eq 64
+          printf '%s\n' "$GED_RELEASE_PUBLIC_KEY" > "$RUNNER_TEMP/ged-release-public.pem"
+          openssl pkeyutl -verify -rawin -pubin -inkey "$RUNNER_TEMP/ged-release-public.pem" \
+            -in release/manifest.json -sigfile release/manifest.sig
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: signed-extensions
+          path: release/
+          if-no-files-found: error
+
+  publish:
+    needs: sign
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: signed-extensions
+          path: release
+      - name: Re-verify signed release before publishing
+        run: |
+          printf '%s\n' "$GED_RELEASE_PUBLIC_KEY" > "$RUNNER_TEMP/ged-release-public.pem"
+          openssl pkeyutl -verify -rawin -pubin -inkey "$RUNNER_TEMP/ged-release-public.pem" \
+            -in release/manifest.json -sigfile release/manifest.sig
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+          root = pathlib.Path("release")
+          manifest = json.loads((root / "manifest.json").read_bytes())
+          for artifact in manifest["artifacts"]:
+              name = artifact["file"]
+              assert pathlib.Path(name).name == name
+              data = (root / name).read_bytes()
+              assert len(data) == artifact["size"]
+              assert hashlib.sha256(data).hexdigest() == artifact["sha256"]
+          PY
+      - name: Publish versioned release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          gh release create "extensions-$VERSION" release/* \
+            --target "$GITHUB_SHA" --title "ged extensions $VERSION" \
+            --notes "Official signed YAML and TOML extensions. Install with: ged extension install yaml $VERSION (or toml)." \
+            --latest=false

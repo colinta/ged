@@ -44,9 +44,11 @@ func init() {
 	r.Add(CommandWithArgs("border"), handleDocText)
 	r.Add(CommandWithArgs("sublines", "sl"), handleSublines)
 
-	// Pretty-print structured documents; json is shorthand for pp/json.
+	// Pretty-print structured documents, with format-name aliases.
 	r.Add(CommandWithOptionalArgs("pp"), handlePrettyPrint)
-	r.Add(CommandWithOptionalArgs("json"), handleJSON)
+	r.Add(CommandWithOptionalArgs("json"), handleFormatAlias)
+	r.Add(CommandWithOptionalArgs("yaml"), handleFormatAlias)
+	r.Add(CommandWithOptionalArgs("toml"), handleFormatAlias)
 
 	// Join with separator
 	r.Add(CommandWithOptionalArgs("join"), handleJoin)
@@ -107,8 +109,8 @@ func ParseRule(input string) (any, error) {
 // Handlers
 // ---------------------------------------------------------------------------
 
-func handleJSON(cmd Command) (any, error) {
-	cmd.Parts = append([]string{"json"}, cmd.Parts...)
+func handleFormatAlias(cmd Command) (any, error) {
+	cmd.Parts = append([]string{cmd.Name}, cmd.Parts...)
 	return handlePrettyPrint(cmd)
 }
 
@@ -119,32 +121,67 @@ func handlePrettyPrint(cmd Command) (any, error) {
 		parts = parts[:len(parts)-1]
 	}
 	if len(parts) == 0 || parts[0] == "" {
-		return nil, fmt.Errorf("pp requires a format (json)")
+		return nil, fmt.Errorf("pp requires a format (json, yaml, toml)")
 	}
-	if parts[0] != "json" {
-		return nil, fmt.Errorf("pp: unsupported format %q (supported: json)", parts[0])
+	format := parts[0]
+	switch format {
+	case "toml":
+		if len(parts) != 1 {
+			return nil, fmt.Errorf("pp/toml accepts no options")
+		}
+		return rule.NewTOMLRule(), nil
+	case "json", "yaml":
+	default:
+		return nil, fmt.Errorf("pp: unsupported format %q (supported: json, yaml, toml)", format)
+	}
+	safeYAML := false
+	if format == "yaml" {
+		options := []string{format}
+		for _, option := range parts[1:] {
+			if option == "safe" {
+				if safeYAML {
+					return nil, fmt.Errorf("pp/yaml: duplicate safe option")
+				}
+				safeYAML = true
+			} else {
+				options = append(options, option)
+			}
+		}
+		parts = options
 	}
 	if len(parts) > 2 {
-		return nil, fmt.Errorf("pp/json accepts only one indentation argument")
+		return nil, fmt.Errorf("pp/%s accepts only one indentation argument", format)
 	}
 
 	indent := "  "
 	if len(parts) == 2 && parts[1] != "" {
 		switch parts[1] {
 		case "t", "ta", "tab", "tabs":
+			if format == "yaml" {
+				return nil, fmt.Errorf("pp/yaml: indentation must use spaces, not tabs")
+			}
 			indent = "\t"
 		default:
 			for _, ch := range parts[1] {
 				if ch < '0' || ch > '9' {
-					return nil, fmt.Errorf("pp/json: indentation must be a non-negative integer or tabs")
+					return nil, fmt.Errorf("pp/%s: invalid indentation %q", format, parts[1])
 				}
 			}
 			spaces, err := strconv.Atoi(parts[1])
-			if err != nil {
-				return nil, fmt.Errorf("pp/json: invalid indentation %q", parts[1])
+			if err != nil || spaces > 1024 {
+				return nil, fmt.Errorf("pp/%s: indentation must be at most 1024 spaces", format)
 			}
 			indent = strings.Repeat(" ", spaces)
 		}
+	}
+	if format == "yaml" {
+		if len(indent) < 2 {
+			return nil, fmt.Errorf("pp/yaml: indentation must be at least 2 spaces")
+		}
+		if safeYAML {
+			return rule.NewSafeYAMLRule(len(indent)), nil
+		}
+		return rule.NewYAMLRule(len(indent)), nil
 	}
 	return rule.NewJSONRule(indent), nil
 }

@@ -104,6 +104,9 @@ Document rules:
   pp/json[/indent]               Pretty-print JSON (default: 2 spaces)
   json[/indent]                  Alias for pp/json; indent: N spaces or tabs
                                  0: compact; tab aliases: t, ta, tab, tabs
+  pp/yaml[/N][/safe], yaml/...   Signed YAML extension (default: 2 spaces)
+                                 safe: JSON-like types; no aliases/custom types
+  pp/toml, toml                  Signed TOML extension (no options)
 
 Conditionals:
   if/pattern/ { rules }          Apply rules to matching lines
@@ -136,6 +139,11 @@ Delimiters:
   Any punctuation character works: s/foo/bar/ s|foo|bar| s#foo#bar#
   Quote delimiters (backtick, ', ") enable literal matching:
     s` + "`" + `foo.bar` + "`" + `baz` + "`" + `    matches "foo.bar" literally
+
+Extensions (explicit installation; no PATH discovery):
+  ged extension install yaml v0.1.0
+  ged extension install toml v0.1.0
+  Only official Ed25519-signed releases are accepted.
 
 CLI flags:
   --input=FILE       Read from file (repeatable)
@@ -304,6 +312,9 @@ func parseCliOptions(args []string) (*cliOptions, error) {
 // run executes ged with the given arguments and I/O streams.
 // This is separated from main() for testability.
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
+	if len(args) > 0 && args[0] == "extension" {
+		return runExtensionCommand(args[1:], stdout)
+	}
 	opts, err := parseCliOptions(args)
 	if err != nil {
 		return err

@@ -1,0 +1,64 @@
+[
+  {
+    "name": "yaml default indentation",
+    "input": "root:\n    b: 1\n    a: 'quoted'\n",
+    "args": [],
+    "output": "root:\n  b: 1\n  a: 'quoted'\n",
+    "error": false
+  },
+  {
+    "name": "canonical yaml with four spaces",
+    "input": "root:\n  items:\n    - one\n    - two\n",
+    "args": [
+      "4"
+    ],
+    "output": "root:\n    items:\n        - one\n        - two\n",
+    "error": false
+  },
+  {
+    "name": "yaml multiple documents and anchors",
+    "input": "defaults: \u0026defaults\n    port: 80 # keep\ncopy: *defaults\n---\nitems: [1, 2]\n",
+    "args": [],
+    "output": "defaults: \u0026defaults\n  port: 80 # keep\ncopy: *defaults\n---\nitems: [1, 2]\n",
+    "error": false
+  },
+  {
+    "name": "yaml comments only",
+    "input": "# config\n# notes\n",
+    "args": [],
+    "output": "# config\n# notes\n",
+    "error": false
+  },
+  {
+    "name": "empty yaml",
+    "input": "",
+    "args": [],
+    "output": "",
+    "error": false
+  },
+  {
+    "name": "yaml rejects tabs",
+    "input": "a: 1",
+    "args": [
+      "tabs"
+    ],
+    "output": "",
+    "error": true
+  },
+  {
+    "name": "yaml rejects compact",
+    "input": "a: 1",
+    "args": [
+      "0"
+    ],
+    "output": "",
+    "error": true
+  },
+  {
+    "name": "invalid yaml",
+    "input": "a: [",
+    "args": [],
+    "output": "",
+    "error": true
+  }
+]

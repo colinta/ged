@@ -1,0 +1,53 @@
+[
+  {
+    "name": "toml whitespace formatting",
+    "input": "# config\ntitle=\"example\" # keep\n[ server . http ]\nport=8080\nnames=[ 'a', 'b' ]\n",
+    "args": [],
+    "output": "# config\ntitle = \"example\"  # keep\n[server.http]\nport = 8080\nnames = ['a', 'b']\n",
+    "error": false
+  },
+  {
+    "name": "canonical toml retains literal tokens",
+    "input": "'quoted' =0xFF\nz=1_000\na=1.2300e+10\nitems={ x=[1,2] }\n",
+    "args": [],
+    "output": "'quoted' = 0xFF\nz = 1_000\na = 1.2300e+10\nitems = { x = [1, 2] }\n",
+    "error": false
+  },
+  {
+    "name": "toml multiline array",
+    "input": "items=[\n1, # first\n    2,\n]\n",
+    "args": [],
+    "output": "items = [\n  1,  # first\n  2,\n]\n",
+    "error": false
+  },
+  {
+    "name": "empty toml",
+    "input": "",
+    "args": [],
+    "output": "",
+    "error": false
+  },
+  {
+    "name": "toml rejects options",
+    "input": "a=1",
+    "args": [
+      "4"
+    ],
+    "output": "",
+    "error": true
+  },
+  {
+    "name": "invalid toml",
+    "input": "a=",
+    "args": [],
+    "output": "",
+    "error": true
+  },
+  {
+    "name": "duplicate toml key",
+    "input": "a=1\na=2\n",
+    "args": [],
+    "output": "",
+    "error": true
+  }
+]

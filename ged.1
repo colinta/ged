@@ -83,6 +83,12 @@ pp/json[/indent]               Pretty\-print JSON (default: 2 spaces)
 json[/indent]                  Alias for pp/json; indent: N spaces or tabs
 .br
                                0: compact; tab aliases: t, ta, tab, tabs
+.br
+pp/yaml[/N][/safe], yaml/...   Signed YAML extension (default: 2 spaces)
+.br
+                               safe: JSON\-like types; no aliases/custom types
+.br
+pp/toml, toml                  Signed TOML extension (no options)
 .P
 Conditionals:
 .br
@@ -135,6 +141,14 @@ Any punctuation character works: s/foo/bar/ s|foo|bar| s#foo#bar#
 Quote delimiters (backtick, ', ") enable literal matching:
 .br
 s\fBfoo\.bar\fPbaz`    matches "foo\.bar" literally
+.P
+Extensions (explicit installation; no PATH discovery):
+.br
+ged extension install yaml v0.1.0
+.br
+ged extension install toml v0.1.0
+.br
+Only official Ed25519\-signed releases are accepted.
 .P
 CLI flags:
 .br

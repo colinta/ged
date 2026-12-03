@@ -114,6 +114,6 @@
   error: true
 
 - name: unsupported format
-  args: [pp/yaml]
-  input: 'a: 1'
+  args: [pp/markdown]
+  input: '# heading'
   error: true

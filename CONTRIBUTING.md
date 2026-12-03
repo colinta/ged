@@ -44,6 +44,13 @@ The single source of truth for usage docs is the `helpText` constant in `cmd/ged
 - `just readme` runs `ged --help` and wraps the output in markdown → `README.md`
 - `just man` converts `README.md` to a man page via `npx marked-man` → `ged.1`
 
+## Extensions
+
+YAML and TOML formatters live in separate modules under `extensions/`.
+`just test` tests the core and both extensions. See
+[extensions/README.md](extensions/README.md) for the signed release protocol,
+key storage, first-release instructions, and rotation procedures.
+
 ## Releasing
 
 `ged` does **not** use strict semver reset behavior. `minor` and `bug` increments are independent.
