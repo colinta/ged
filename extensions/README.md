@@ -141,8 +141,10 @@ the build/test job succeeds. The signing job has no checkout or Go toolchain
 and never executes downloaded artifacts. It constructs the manifest from the
 downloaded binaries, signs it, and uploads the signed bundle. A separate job
 with repository write permission publishes `extensions-v0.1.0`; the signing
-job has only read permission and pinned actions. Linux and macOS smoke-test
-jobs execute the actual built artifacts before approval. The sign and publish
+job has only read permission and pinned actions. A Linux/amd64 smoke-test job
+executes the actual built artifacts before approval. All four platform binaries
+per extension are built, but macOS binaries are not execution-tested in CI
+because runner availability was blocking releases. The sign and publish
 jobs verify the signature against the workflow's public key; publishing also
 rechecks artifact hashes. Extension releases do not replace the repository's
 latest core release. Tags/assets are not inherently immutable on GitHub; a
